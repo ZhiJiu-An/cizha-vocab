@@ -12,6 +12,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Rust 门禁：桌面壳约 2000 行 Rust 之前没有任何编译检查，编译错误只在打 tag
+  # 发布时才第一次暴露。这里无条件全量运行（不做路径过滤），macos-latest 与真实
+  # 打包平台一致（platform.rs 的 CGWindowList 调用在 Linux 上编译不过）。
+  rust:
+    name: Rust 格式与静态检查
+    runs-on: macos-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      # 与 desktop_build.yml 完全同参，保证命中同一编译缓存
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: 格式检查（cargo fmt）
+        working-directory: src-tauri
+        run: ~/.cargo/bin/cargo fmt --check
+
+      - name: 静态检查（cargo clippy）
+        working-directory: src-tauri
+        run: ~/.cargo/bin/cargo clippy --all-targets -- -D warnings
+
   backend:
     name: 后端 ruff + 单元测试
     runs-on: ubuntu-latest
@@ -99,6 +128,10 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
+      # 版本一致性放在最前：漂移时快速失败，不必等后面任何步骤
+      - name: 版本号一致性校验
+        run: python3 scripts/check-versions.py
 
       # shellcheck 在 ubuntu-latest 上通常已预装，缺失时再补装
       - name: 检查 shell 脚本
