@@ -297,8 +297,16 @@ def restore_words(payload: BulkRestoreIn, db: Session = Depends(get_db)):
 
     v0.13 起删除会一并清掉 ReviewLog，因此撤销不再保留累计次数（置 0），
     避免详情页「累计 N 次」与统计页 / 错词榜口径互相矛盾。
+
+    批量恢复与 batch_import 同模式（见上方 batch_import 注释）：旧实现逐条
+    SELECT 查重 + 逐条 flush + commit 后逐条 refresh，恢复 500 条约 500 次
+    往返；这里先一次性载入现有缩写集合，循环内只做校验与字典构造，
+    最后一次 executemany 插入 + 单次提交。
     """
-    restored = []
+    existing = {
+        key for (key,) in db.query(func.lower(Word.abbreviation)).all() if key is not None
+    }
+    pending = []
     skipped = 0
 
     for item in payload.items:
@@ -307,14 +315,11 @@ def restore_words(payload: BulkRestoreIn, db: Session = Depends(get_db)):
             skipped += 1
             continue
 
-        exists = (
-            db.query(Word)
-            .filter(func.lower(Word.abbreviation) == data["abbreviation"].lower())
-            .first()
-        )
-        if exists:
+        key = data["abbreviation"].lower()
+        if key in existing:
             skipped += 1
             continue
+        existing.add(key)  # 同一批次内重复时保留第一条
 
         data["has_abbr"] = _derive_has_abbr(data["full_name"])
         data["review_stage"] = max(
@@ -325,19 +330,30 @@ def restore_words(payload: BulkRestoreIn, db: Session = Depends(get_db)):
         if data.get("next_review_at") is None:
             data["next_review_at"] = today_start()
         # None 时删掉键，让 Column 的默认值生效，而不是写入 NULL
-        for key in ("created_at", "updated_at"):
-            if data.get(key) is None:
-                data.pop(key, None)
+        for column_key in ("created_at", "updated_at"):
+            if data.get(column_key) is None:
+                data.pop(column_key, None)
 
-        word = Word(**data)
-        db.add(word)
-        db.flush()
-        restored.append(word)
+        pending.append(data)
 
+    if not pending:
+        return {
+            "requested": len(payload.items),
+            "restored": 0,
+            "skipped": skipped,
+            "words": [],
+        }
+
+    # 与 batch_import 完全相同的 Core 批量插入：一次 executemany + RETURNING
+    # 拿回 id 与全部列，单次 commit，无需逐条 refresh。
+    rows = db.execute(
+        insert(Word.__table__).returning(*Word.__table__.c), pending
+    ).all()
     db.commit()
-    for word in restored:
-        db.refresh(word)
 
+    restored = sorted(
+        (WordResponse.model_validate(row) for row in rows), key=lambda word: word.id
+    )
     return {
         "requested": len(payload.items),
         "restored": len(restored),

@@ -655,6 +655,95 @@ class TestRestoreDeleted(ApiTestCase):
     def test_restore_rejects_empty(self):
         self.assertEqual(self.client.post("/api/words/restore", json={"items": []}).status_code, 422)
 
+    def test_restore_duplicate_items_in_same_batch_keep_first(self):
+        """批次内重复缩写只恢复第一条，后续重复计入 skipped"""
+        item = {"abbreviation": "dup", "my_meaning": "第一条"}
+        body = self.client.post(
+            "/api/words/restore", json={"items": [item, dict(item, my_meaning="第二条")]}
+        ).json()
+        self.assertEqual(body["requested"], 2)
+        self.assertEqual(body["restored"], 1)
+        self.assertEqual(body["skipped"], 1)
+        self.assertEqual(self.list_words(keyword="dup")["items"][0]["my_meaning"], "第一条")
+
+    def test_restore_skips_existing_case_insensitively_without_overwrite(self):
+        """与已有词条仅大小写不同时跳过，原数据不被覆盖"""
+        word = self.create_word("Rag", my_meaning="原有释义")
+        body = self.client.post(
+            "/api/words/restore", json={"items": [{"abbreviation": "rag", "my_meaning": "恢复释义"}]}
+        ).json()
+        self.assertEqual(body["restored"], 0)
+        self.assertEqual(body["skipped"], 1)
+        self.assertEqual(
+            self.client.get(f"/api/words/{word['id']}").json()["my_meaning"], "原有释义"
+        )
+
+    def test_restore_skips_items_missing_required_fields(self):
+        """缺 abbreviation 或 my_meaning 的项跳过，其余项继续恢复"""
+        body = self.client.post("/api/words/restore", json={"items": [
+            {"abbreviation": "", "my_meaning": "无缩写"},
+            {"abbreviation": "ok1", "my_meaning": ""},
+            {"abbreviation": "ok1", "my_meaning": "完整项"},
+        ]}).json()
+        self.assertEqual(body["requested"], 3)
+        self.assertEqual(body["restored"], 1)
+        self.assertEqual(body["skipped"], 2)
+        self.assertEqual(self.abbreviations(), ["ok1"])
+
+    def test_restore_response_sorted_by_id(self):
+        """words 数组按 id 升序，不依赖请求顺序（与 batch_import 同口径）"""
+        a = self.create_word("a")
+        b = self.create_word("b")
+        snapshots = [self.client.get(f"/api/words/{i['id']}").json() for i in (a, b)]
+        self.client.post("/api/words/bulk-delete", json={"ids": [a["id"], b["id"]]})
+        # 故意按逆序请求，恢复后 words 仍应严格按 id 升序返回
+        #（id 跟随插入顺序：逆序请求时 b 先插入、id 更小，缩写顺序随之翻转）
+        body = self.client.post("/api/words/restore", json={"items": snapshots[::-1]}).json()
+        ids = [w["id"] for w in body["words"]]
+        self.assertEqual(ids, sorted(ids))
+        self.assertEqual(sorted(w["abbreviation"] for w in body["words"]), ["a", "b"])
+
+
+class TestRestoreBatching(ApiTestCase):
+    """撤销删除批量化：恢复 N 条的查询次数必须是常数，不随条数增长"""
+
+    def test_large_restore_keeps_statement_count_constant(self):
+        """500 条恢复的查重 select 只有一次，写入不随条数线性增长"""
+        from sqlalchemy import event
+
+        items = [
+            {"abbreviation": f"w{i}", "my_meaning": f"释义{i}", "note": ""}
+            for i in range(500)
+        ]
+
+        engine = self.SessionLocal.engine
+        statements = []
+
+        def capture(_conn, _cursor, statement, _params, _context, _many):
+            statements.append(statement)
+
+        event.listen(engine, "before_cursor_execute", capture)
+        try:
+            resp = self.client.post("/api/words/restore", json={"items": items})
+        finally:
+            event.remove(engine, "before_cursor_execute", capture)
+
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertEqual(body["requested"], 500)
+        self.assertEqual(body["restored"], 500)
+        self.assertEqual(body["skipped"], 0)
+        self.assertEqual(len(body["words"]), 500)
+
+        selects = [
+            s for s in statements
+            if s.lower().lstrip().startswith("select") and "from words" in s.lower()
+        ]
+        inserts = [s for s in statements if s.lower().lstrip().startswith("insert")]
+        self.assertEqual(len(selects), 1, selects[:3])   # 只有一次查重预载
+        # 单次批量写入（executemany + RETURNING）；旧实现是每条 flush 一次
+        self.assertEqual(len(inserts), 1, inserts[:3])
+
 
 class TestDeleteCleansReviewLogs(ApiTestCase):
     """v0.13：删除词条必须同事务清理 ReviewLog，统计与错词榜不得残留"""
