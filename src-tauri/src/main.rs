@@ -32,9 +32,9 @@ use tauri::{Manager, RunEvent};
 use url::Url;
 
 use crate::backend::{cleanup_backend, monitor_backend, start_backend};
-use crate::lifecycle::{mark_stopping, navigate, show_error_on_main};
 #[cfg(unix)]
 use crate::lifecycle::{block_exit_signals, spawn_signal_handler};
+use crate::lifecycle::{mark_stopping, navigate, show_error_on_main};
 use crate::logging::log_wins;
 use crate::state::AppState;
 use crate::tray::{toggle_window, MENU_HIDE, MENU_QUIT, MENU_SHOW};
@@ -84,9 +84,7 @@ fn main() {
 
             // 1. 显示窗口。loading 页是 frontend/public/loading.html（窗口初始 URL），
             //    由 WebView 正常加载，不依赖 eval 注入，不会再出现白屏或覆盖竞态。
-            let main_window = app
-                .get_webview_window("main")
-                .ok_or("找不到 main 窗口")?;
+            let main_window = app.get_webview_window("main").ok_or("找不到 main 窗口")?;
             // 窗口在配置里是 visible:false：等 loading 页画出首帧再显示，
             // 否则 WebView 创建瞬间会闪一下白底（启动页是深蓝底）。
             let show_window = main_window.clone();
@@ -109,11 +107,15 @@ fn main() {
                         println!("✅ 后端就绪，监听 http://127.0.0.1:{port}");
                         // 端口要留给快查浮窗拼 URL（浮窗可能在启动后才按需创建）
                         if let Some(state) = app_handle.try_state::<AppState>() {
-                            state.port.store(port as u16, Ordering::SeqCst);
+                            state.port.store(port, Ordering::SeqCst);
                         }
                         match Url::parse(&format!("http://127.0.0.1:{port}/")) {
                             Ok(url) => navigate(&app_handle, &window, url),
-                            Err(e) => show_error_on_main(&app_handle, &window, &format!("地址解析失败：{e}")),
+                            Err(e) => show_error_on_main(
+                                &app_handle,
+                                &window,
+                                &format!("地址解析失败：{e}"),
+                            ),
                         }
                         // 启动成功后开始看护：后端中途崩溃会自动重启
                         if let Some(url) = loading_url {

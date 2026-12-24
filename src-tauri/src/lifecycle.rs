@@ -24,11 +24,7 @@ pub(crate) fn is_stopping<R: Runtime>(app: &AppHandle<R>) -> bool {
 }
 
 /// 在主线程导航；导航失败时把原因写回启动页，而不是静默停在 loading
-pub(crate) fn navigate<R: Runtime>(
-    app: &AppHandle<R>,
-    window: &tauri::WebviewWindow<R>,
-    url: Url,
-) {
+pub(crate) fn navigate<R: Runtime>(app: &AppHandle<R>, window: &tauri::WebviewWindow<R>, url: Url) {
     navigate_with(app, window, url, true);
 }
 
@@ -103,16 +99,14 @@ pub(crate) fn spawn_signal_handler<R: Runtime>(app: AppHandle<R>) {
             libc::sigaddset(&mut set, libc::SIGHUP);
         }
 
-        loop {
-            let mut sig: libc::c_int = 0;
-            if unsafe { libc::sigwait(&set, &mut sig) } != 0 {
-                break;
-            }
-            eprintln!("⚠️  收到退出信号 {sig}，清理后端进程后退出");
-            mark_stopping(&app);
-            cleanup_backend(&app);
-            app.exit(0);
-            break;
+        // sigwait 是一次性等待：收到信号清理完就退出进程，无需循环
+        let mut sig: libc::c_int = 0;
+        if unsafe { libc::sigwait(&set, &mut sig) } != 0 {
+            return;
         }
+        eprintln!("⚠️  收到退出信号 {sig}，清理后端进程后退出");
+        mark_stopping(&app);
+        cleanup_backend(&app);
+        app.exit(0);
     });
 }

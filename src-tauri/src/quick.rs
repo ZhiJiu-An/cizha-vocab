@@ -62,7 +62,10 @@ fn ensure_quick_window<R: Runtime>(app: &AppHandle<R>) -> Option<WebviewWindow<R
 /// 窗口创建统一回主线程：从快捷键/截图线程直接建窗在 macOS 上会卡死。
 pub(crate) fn show_quick<R: Runtime>(app: &AppHandle<R>, payload: QuickPayload) {
     let existed = app.get_webview_window(QUICK_LABEL).is_some();
-    log_wins(app, &format!("quick 显示前 existed={existed} mode={}", payload.mode));
+    log_wins(
+        app,
+        &format!("quick 显示前 existed={existed} mode={}", payload.mode),
+    );
     if let Some(state) = app.try_state::<AppState>() {
         if let Ok(mut pending) = state.quick_pending.lock() {
             *pending = if existed { None } else { Some(payload.clone()) };
@@ -107,7 +110,11 @@ pub(crate) fn open_quick_text<R: Runtime>(app: &AppHandle<R>) {
 /// 前端挂载后主动取一次（新建窗口时事件可能比页面加载更早）
 #[tauri::command]
 pub(crate) fn quick_get_pending(state: tauri::State<'_, AppState>) -> Option<QuickPayload> {
-    state.quick_pending.lock().ok().and_then(|mut pending| pending.take())
+    state
+        .quick_pending
+        .lock()
+        .ok()
+        .and_then(|mut pending| pending.take())
 }
 
 #[tauri::command]
@@ -127,8 +134,7 @@ pub(crate) fn open_main_query(app: tauri::AppHandle, word: String) -> Result<(),
     }
     let port = current_port(&app).ok_or("后端尚未就绪")?;
     let main = app.get_webview_window("main").ok_or("找不到主窗口")?;
-    let mut url =
-        Url::parse(&format!("http://127.0.0.1:{port}/")).map_err(|e| e.to_string())?;
+    let mut url = Url::parse(&format!("http://127.0.0.1:{port}/")).map_err(|e| e.to_string())?;
     url.query_pairs_mut().append_pair("q", &word);
     let _ = main.show();
     navigate(&app, &main, url);

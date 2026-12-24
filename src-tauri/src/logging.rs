@@ -23,11 +23,7 @@ pub(crate) fn log_screen_event(message: &str) {
             let _ = std::fs::rename(&path, dir.join("screen.log.1"));
         }
     }
-    if let Ok(mut file) = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-    {
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) {
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())

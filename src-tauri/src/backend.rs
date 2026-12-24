@@ -87,7 +87,7 @@ pub(crate) fn monitor_backend<R: Runtime>(
             Ok(port) => {
                 println!("✅ 后端已重启，监听 http://127.0.0.1:{port}");
                 if let Some(state) = app.try_state::<AppState>() {
-                    state.port.store(port as u16, Ordering::SeqCst);
+                    state.port.store(port, Ordering::SeqCst);
                 }
                 match Url::parse(&format!("http://127.0.0.1:{port}/")) {
                     Ok(url) => navigate(&app, &window, url),
@@ -184,7 +184,11 @@ fn open_backend_log<R: Runtime>(app: &AppHandle<R>) -> Option<File> {
             let _ = std::fs::rename(&path, path.with_extension("log.1"));
         }
     }
-    OpenOptions::new().create(true).append(true).open(&path).ok()
+    OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .ok()
 }
 
 /// 解析后端可执行文件路径。

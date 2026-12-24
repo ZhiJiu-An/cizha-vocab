@@ -55,7 +55,11 @@ pub(crate) fn setup_shortcuts<R: Runtime>(
         }
         bindings.insert(
             id.to_string(),
-            ShortcutBinding { accelerator, registered, error },
+            ShortcutBinding {
+                accelerator,
+                registered,
+                error,
+            },
         );
     }
     if let Some(state) = app.try_state::<AppState>() {
@@ -105,7 +109,9 @@ fn save_shortcut_config<R: Runtime>(
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("创建配置目录失败：{e}"))?;
     }
-    let file = ShortcutFile { shortcuts: config.clone() };
+    let file = ShortcutFile {
+        shortcuts: config.clone(),
+    };
     let text = serde_json::to_string_pretty(&file).map_err(|e| format!("序列化快捷键失败：{e}"))?;
     std::fs::write(&path, text).map_err(|e| format!("写入 shortcuts.json 失败：{e}"))
 }
@@ -245,7 +251,11 @@ pub(crate) fn set_global_shortcut(
     if let Ok(mut guard) = state.shortcuts.lock() {
         guard.insert(
             id.clone(),
-            ShortcutBinding { accelerator: accelerator.clone(), registered, error: String::new() },
+            ShortcutBinding {
+                accelerator: accelerator.clone(),
+                registered,
+                error: String::new(),
+            },
         );
     }
     Ok(GlobalShortcutInfo {
@@ -289,7 +299,11 @@ pub(crate) fn reset_global_shortcuts(
         };
         bindings.insert(
             id.to_string(),
-            ShortcutBinding { accelerator, registered, error },
+            ShortcutBinding {
+                accelerator,
+                registered,
+                error,
+            },
         );
     }
     save_shortcut_config(&app, &defaults)?;

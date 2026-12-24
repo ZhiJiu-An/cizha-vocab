@@ -12,9 +12,7 @@ pub(crate) const MENU_HIDE: &str = "hide";
 pub(crate) const MENU_QUIT: &str = "quit";
 
 /// 创建系统托盘（菜单 + 左键切换）
-pub(crate) fn setup_tray<R: Runtime>(
-    app: &AppHandle<R>,
-) -> Result<(), Box<dyn std::error::Error>> {
+pub(crate) fn setup_tray<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {
     let show_item = MenuItem::with_id(app, MENU_SHOW, "打开词札", true, None::<&str>)?;
     let hide_item = MenuItem::with_id(app, MENU_HIDE, "隐藏窗口", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, MENU_QUIT, "退出", true, None::<&str>)?;

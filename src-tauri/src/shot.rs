@@ -48,7 +48,10 @@ pub(crate) fn open_quick_shot<R: Runtime>(app: &AppHandle<R>) {
             }
         ));
         if !matches!(access, ScreenAccess::Granted) {
-            show_quick(&app, permission_payload(matches!(access, ScreenAccess::Denied)));
+            show_quick(
+                &app,
+                permission_payload(matches!(access, ScreenAccess::Denied)),
+            );
             return;
         }
 
@@ -143,18 +146,20 @@ fn arm_shot_esc<R: Runtime>(app: &AppHandle<R>) {
         log_screen_event("注册 Esc 取消失败：无法解析快捷键");
         return;
     };
-    let result = app.global_shortcut().on_shortcut(shortcut, |app, _shortcut, event| {
-        if event.state != ShortcutState::Pressed {
-            return;
-        }
-        let handle = app.clone();
-        // 不在快捷键回调里注销自身，避免重入
-        thread::spawn(move || {
-            if close_visible_shot_overlay(&handle, "Esc 关闭") {
-                disarm_shot_esc(&handle);
+    let result = app
+        .global_shortcut()
+        .on_shortcut(shortcut, |app, _shortcut, event| {
+            if event.state != ShortcutState::Pressed {
+                return;
             }
+            let handle = app.clone();
+            // 不在快捷键回调里注销自身，避免重入
+            thread::spawn(move || {
+                if close_visible_shot_overlay(&handle, "Esc 关闭") {
+                    disarm_shot_esc(&handle);
+                }
+            });
         });
-    });
     if let Err(e) = result {
         SHOT_ESC_REGISTERED.store(false, Ordering::SeqCst);
         log_screen_event(&format!("注册 Esc 取消失败：{e}"));
@@ -406,10 +411,10 @@ pub(crate) fn open_screen_recording_settings() -> Result<(), String> {
             .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
             .status()
             .map_err(|e| format!("无法打开系统设置：{e}"))?;
-        if status.success() {
-            return Ok(());
+        if !status.success() {
+            return Err("无法打开系统设置".into());
         }
-        return Err("无法打开系统设置".into());
+        Ok(())
     }
     #[cfg(not(target_os = "macos"))]
     {

@@ -206,7 +206,7 @@ pub(crate) fn capture_rect_points(
         let data = CFDataCreateMutable(ptr::null(), 0);
         let uti = CFStringCreateWithCString(
             ptr::null(),
-            b"public.png\0".as_ptr() as *const std::os::raw::c_char,
+            c"public.png".as_ptr(),
             K_CF_STRING_ENCODING_UTF8,
         );
         if data.is_null() || uti.is_null() {
@@ -294,8 +294,7 @@ fn ocr_cg_image(image: *mut std::ffi::c_void) -> String {
         let _: () = msg_send![&request, setRecognitionLanguages: &*languages];
         let _: () = msg_send![&request, setUsesLanguageCorrection: true];
 
-        let alloc: Allocated<AnyObject> =
-            msg_send![objc2::class!(VNImageRequestHandler), alloc];
+        let alloc: Allocated<AnyObject> = msg_send![objc2::class!(VNImageRequestHandler), alloc];
         let handler: Option<Retained<AnyObject>> = msg_send![
             alloc,
             initWithCGImage: image,
@@ -305,7 +304,7 @@ fn ocr_cg_image(image: *mut std::ffi::c_void) -> String {
             return String::new();
         };
 
-        let requests = NSArray::from_retained_slice(&[request.clone()]);
+        let requests = NSArray::from_retained_slice(std::slice::from_ref(&request));
         let mut error: *mut AnyObject = std::ptr::null_mut();
         let ok: bool = msg_send![&*handler, performRequests: &*requests, error: &mut error];
         if !ok {
@@ -321,7 +320,9 @@ fn ocr_cg_image(image: *mut std::ffi::c_void) -> String {
         for observation in results.iter() {
             let candidates: Option<Retained<NSArray<AnyObject>>> =
                 msg_send![&*observation, topCandidates: 1usize];
-            let Some(candidates) = candidates else { continue };
+            let Some(candidates) = candidates else {
+                continue;
+            };
             let Some(candidate) = candidates.firstObject() else {
                 continue;
             };
