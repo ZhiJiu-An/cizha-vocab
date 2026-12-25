@@ -2,13 +2,17 @@
 """从 Tauri 构建产物生成 updater 的 latest.json。
 
 tauri build 开启 createUpdaterArtifacts 后产出 .app.tar.gz + .sig，但不生成
-latest.json。本脚本按产物目录的**实际文件名**解析更新包与签名（不写死命名，
-版本变化或产物重命名时无需修改），输出 GitHub Releases 端点所需的 JSON。
+latest.json。本脚本按产物目录的**实际文件名**解析更新包与签名，输出 GitHub
+Releases 端点所需的 JSON。
 
 用法：
-    python3 scripts/make-latest-json.py <产物目录> <tag> <输出路径>
+    python3 scripts/make-latest-json.py <产物目录> <tag> <输出路径> [url-name]
 
 macOS 下产物目录即 src-tauri/target/release/bundle/macos（updater 包所在处）。
+
+[url-name] 可选：Release 附件的实际文件名。**GitHub 附件名不支持中文**
+（productName「词札」开头的文件名会被 GitHub 剥成「app.tar.gz」），因此 CI
+统一用 ASCII 名上传附件，本脚本需用该名字拼下载 URL，否则更新下载 404。
 
 失败行为：找不到 .app.tar.gz / 对应 .sig / 数量不唯一时，非零退出并打印
 目录内容，让 CI 直接失败，而不是发布一个坏端点。
@@ -49,7 +53,7 @@ def die(dist_dir: Path, message: str) -> None:
 
 
 def main() -> None:
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         print(__doc__)
         sys.exit(2)
     dist_dir, tag, out_path = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
@@ -58,8 +62,9 @@ def main() -> None:
 
     archive, sig = find_artifacts(dist_dir)
     version = tag.removeprefix("v")
-    # productName 含中文（如「词札.app.tar.gz」），Release 下载 URL 必须百分号编码
-    encoded = quote(archive.name)
+    # Release 附件名：默认取本地产物名；GitHub 会剥中文时由 CI 传 ASCII 名覆盖
+    url_name = sys.argv[4] if len(sys.argv) == 5 else archive.name
+    encoded = quote(url_name)
     url = f"https://github.com/{REPO}/releases/download/{tag}/{encoded}"
 
     payload = {

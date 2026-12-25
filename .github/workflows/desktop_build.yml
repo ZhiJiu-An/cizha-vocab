@@ -199,13 +199,16 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: tauri build --bundles app,dmg
 
-      # updater 端点数据：从实际产物生成 latest.json（文件名不写死，见脚本说明）
+      # updater 端点数据：从实际产物生成 latest.json。
+      # GitHub 附件名不支持中文（productName「词札」会被剥成 app.tar.gz），
+      # 附件统一用 ASCII 名上传，URL 用 --url-name 对齐，否则更新下载 404
       - name: 生成 latest.json
         run: |
           python3 scripts/make-latest-json.py \
             src-tauri/target/release/bundle/macos \
             "${GITHUB_REF_NAME}" \
-            dist/release/latest.json
+            dist/release/latest.json \
+            "cizha-vocab-${GITHUB_REF_NAME#v}-macos-arm64-update.tar.gz"
 
       - name: 整理产物
         shell: bash
@@ -214,16 +217,18 @@ jobs:
           mkdir -p dist/release
           cp src-tauri/target/release/bundle/dmg/*.dmg \
              "dist/release/cizha-vocab-${TAG}-macos-arm64.dmg"
-          # updater 产物：更新包 + 签名（latest.json 已由上一步生成）
+          # updater 产物：更新包 + 签名（ASCII 名，GitHub 附件名不支持中文）
           cp src-tauri/target/release/bundle/macos/*.app.tar.gz \
-             src-tauri/target/release/bundle/macos/*.app.tar.gz.sig \
-             dist/release/
+             "dist/release/cizha-vocab-${TAG}-macos-arm64-update.tar.gz"
+          cp src-tauri/target/release/bundle/macos/*.app.tar.gz.sig \
+             "dist/release/cizha-vocab-${TAG}-macos-arm64-update.tar.gz.sig"
           ls -lh dist/release/
 
       - uses: actions/upload-artifact@v4
         with:
           name: cizha-desktop-macos
-          path: dist/release/*.dmg
+          # dmg + updater 包 + 签名 + latest.json 全部进 artifact，release job 才挂得上
+          path: dist/release/*
 
   # -------- 汇总：等各平台产物都完成后挂到 Release --------
   release:
