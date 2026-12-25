@@ -48,13 +48,13 @@
 
 ## 桌面端下载
 
-词札 v0.2.1 起提供原生 macOS App（Tauri 2 壳层 + PyInstaller Python 后端），**双击 .dmg → 拖到 Applications → 右键打开**即可使用。
+词札 v0.2.1 起提供原生 macOS App（Tauri 2 壳层 + PyInstaller Python 后端），**双击 .dmg → 拖到 Applications → 右键打开**即可使用。v0.2.5 起支持应用内更新，安装后无需再手动下载（见下方说明）。
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| macOS Apple Silicon | [cizha-vocab-v0.2.4-macos-arm64.dmg](https://github.com/ZhiJiu-An/cizha-vocab/releases/download/v0.2.4/cizha-vocab-v0.2.4-macos-arm64.dmg) | 约 30 MB · macOS 12.0+ |
+| macOS Apple Silicon | [cizha-vocab-v0.2.5-macos-arm64.dmg](https://github.com/ZhiJiu-An/cizha-vocab/releases/download/v0.2.5/cizha-vocab-v0.2.5-macos-arm64.dmg) | 约 30 MB · macOS 12.0+ |
 | macOS Intel | 源码构建 | 见下方 [快速开始](#快速开始) |
-| PyInstaller 三平台二进制 | [Releases 页面](https://github.com/ZhiJiu-An/cizha-vocab/releases/tag/v0.2.4) | darwin-arm64 / linux-amd64 / windows-amd64 |
+| PyInstaller 三平台二进制 | [Releases 页面](https://github.com/ZhiJiu-An/cizha-vocab/releases/tag/v0.2.5) | darwin-arm64 / linux-amd64 / windows-amd64 |
 
 **首次打开说明**：macOS 安全机制会弹出「无法打开 — 无法验证开发者」。右键词札 → 打开 → 再点打开即可，之后双击正常。
 
