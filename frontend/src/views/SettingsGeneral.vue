@@ -80,12 +80,74 @@
         </div>
       </div>
     </section>
+
+    <!-- ===== 软件更新 ===== -->
+    <section class="settings-group">
+      <div class="group-head">
+        <h3>软件更新</h3>
+        <p>检查 GitHub Releases 上的新版本；更新由你确认后才会下载安装。</p>
+      </div>
+      <div class="settings-card">
+        <div class="set-row">
+          <div class="set-info">
+            <b>当前版本</b>
+            <small>词札桌面版 {{ currentVersion }}</small>
+          </div>
+          <button class="check-btn" :disabled="checking" @click="checkUpdate">
+            {{ checking ? '检查中…' : '检查更新' }}
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 更新确认弹窗：待处理更新来自 utils/updater 的全局状态，
+         启动静默检查发现的更新也会出现在这里 -->
+    <UpdateDialog :update="pendingUpdateRef" @dismissed="dismissUpdate" />
   </div>
 </template>
 
 <script setup>
+import { onMounted, ref } from 'vue'
+import { getVersion } from '@tauri-apps/api/app'
 import { prefs } from '../utils/prefs'
 import { toast } from '../utils'
+import { pendingUpdate, checkForUpdate } from '../utils/updater'
+import UpdateDialog from '../components/UpdateDialog.vue'
+
+// 模板内联不能可靠地对导入的 ref 赋值，包一层本地引用与关闭函数
+const pendingUpdateRef = pendingUpdate
+function dismissUpdate() {
+  pendingUpdate.value = null
+}
+
+const checking = ref(false)
+const currentVersion = ref('浏览器预览')
+
+onMounted(async () => {
+  if (!('__TAURI_INTERNALS__' in window)) return
+  try {
+    currentVersion.value = `v${await getVersion()}`
+  } catch {
+    /* 版本号拿不到不影响其他功能 */
+  }
+})
+
+async function checkUpdate() {
+  if (checking.value) return
+  checking.value = true
+  try {
+    const u = await checkForUpdate()
+    if (u) {
+      toast(`发现新版本 v${u.version}`, 'info') // 弹窗已由全局状态自动打开
+    } else {
+      toast('已是最新版本', 'success')
+    }
+  } catch (e) {
+    toast('检查更新失败：' + (e?.message || '网络异常'), 'error')
+  } finally {
+    checking.value = false
+  }
+}
 
 function setAccent(accent) {
   if (prefs.accent === accent) return
@@ -153,6 +215,14 @@ async function toggleReminder() {
   box-shadow: 0 0 0 3px rgba(52, 103, 79, .12);
 }
 .set-input.time { width: 130px; }
+
+.check-btn {
+  font-family: inherit; font-size: 12px; color: #fff;
+  background: var(--primary); border: 0; border-radius: 7px;
+  padding: 9px 16px; cursor: pointer; transition: filter .2s;
+}
+.check-btn:hover { filter: brightness(1.08); }
+.check-btn:disabled { opacity: .6; cursor: default; }
 
 .seg { display: flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
 .seg button {

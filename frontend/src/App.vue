@@ -73,6 +73,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { deliverReminder, dismissToast, toastState, toast } from './utils'
 import { prefs, displayName, avatarText } from './utils/prefs'
 import { effectiveInAppShortcuts, matchesCombo } from './utils/shortcuts'
+import { checkForUpdate } from './utils/updater'
 import { getReviewOverview } from './api'
 
 const route = useRoute()
@@ -196,6 +197,21 @@ function checkReminder() {
   )
 }
 
+// 启动静默检查更新（v0.2.5）：延迟 8 秒避开启动链路关键期；失败静默不打扰。
+// 发现新版本时不直接弹窗，先给一条带「去查看」的 toast，设置页打开时弹窗已在等确认。
+function scheduleUpdateCheck() {
+  setTimeout(async () => {
+    const u = await checkForUpdate({ silent: true })
+    if (!u) return
+    toast(`发现新版本 v${u.version}`, 'info', {
+      label: '去查看',
+      handler: async () => {
+        router.push('/settings/general')
+      },
+    })
+  }, 8000)
+}
+
 let reminderTimer
 
 onMounted(async () => {
@@ -205,6 +221,7 @@ onMounted(async () => {
   // 先拿到真实到期数再判断是否提醒；拉取失败则跳过本次，也不写提醒键
   if (await refreshDue()) checkReminder()
   reminderTimer = setInterval(checkReminder, 60_000)
+  scheduleUpdateCheck()
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', onShortcutKeydown)

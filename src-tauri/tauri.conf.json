@@ -33,9 +33,18 @@
       "menuOnLeftClick": false
     }
   },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/ZhiJiu-An/cizha-vocab/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEzQkE3RDQyMENDODY2MDkKUldRSlpzZ01RbjI2RS9yNjZ0clprSWFDNEFPSnp5Y3Z0b2tKZW44M1h1UDNQaVBJb0Z1VWhoaGcK"
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["app", "dmg"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

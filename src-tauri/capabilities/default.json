@@ -11,6 +11,8 @@
     "core:default",
     "core:window:allow-start-dragging",
     "global-shortcut:default",
+    "updater:default",
+    "process:allow-restart",
     "cizha-ipc"
   ]
 }

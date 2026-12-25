@@ -17,6 +17,9 @@ url = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-single-instance = "2"
+# 自动更新（用户确认式）：检查 GitHub Release 的 latest.json → 弹窗确认 → 下载安装 → 重启
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 # 截图转 data URL（screencapture 落盘 → base64 → 前端）
 base64 = "0.22"
 

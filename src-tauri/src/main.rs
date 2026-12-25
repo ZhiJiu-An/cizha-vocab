@@ -54,6 +54,10 @@ fn main() {
         // macOS 会自动提供默认菜单栏（词札 / 文件 / 编辑 / 视图 / 窗口 / 帮助）
         // 已包含 Cmd+Q 退出、Cmd+W 关闭、Cmd+M 最小化 等原生行为
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        // 自动更新：检查 / 下载安装由前端经插件 JS API 触发；relaunch 走 tauri-plugin-process，
+        // 进程级重启会经过 RunEvent::Exit → mark_stopping + cleanup_backend，不新增退出入口
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         // 快查浮窗用的 IPC：取待处理载荷 / 隐藏浮窗 / 把词交给主窗口
         .invoke_handler(tauri::generate_handler![
             quick::quick_get_pending,
