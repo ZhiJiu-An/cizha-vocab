@@ -191,8 +191,21 @@ jobs:
         run: npm install -g @tauri-apps/cli@^2
 
       # bundle.macOS.signingIdentity 未配置 → 走 ad-hoc 签名，Gatekeeper 仍会提示
+      # updater 签名密钥来自 Secrets（minisign，与 ad-hoc 无关）；缺私钥时
+      # createUpdaterArtifacts 会直接构建失败
       - name: 构建 .app + .dmg
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: tauri build --bundles app,dmg
+
+      # updater 端点数据：从实际产物生成 latest.json（文件名不写死，见脚本说明）
+      - name: 生成 latest.json
+        run: |
+          python3 scripts/make-latest-json.py \
+            src-tauri/target/release/bundle/macos \
+            "${GITHUB_REF_NAME}" \
+            dist/release/latest.json
 
       - name: 整理产物
         shell: bash
@@ -201,6 +214,10 @@ jobs:
           mkdir -p dist/release
           cp src-tauri/target/release/bundle/dmg/*.dmg \
              "dist/release/cizha-vocab-${TAG}-macos-arm64.dmg"
+          # updater 产物：更新包 + 签名（latest.json 已由上一步生成）
+          cp src-tauri/target/release/bundle/macos/*.app.tar.gz \
+             src-tauri/target/release/bundle/macos/*.app.tar.gz.sig \
+             dist/release/
           ls -lh dist/release/
 
       - uses: actions/upload-artifact@v4
