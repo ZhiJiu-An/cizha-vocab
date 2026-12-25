@@ -201,14 +201,15 @@ jobs:
 
       # updater 端点数据：从实际产物生成 latest.json。
       # GitHub 附件名不支持中文（productName「词札」会被剥成 app.tar.gz），
-      # 附件统一用 ASCII 名上传，URL 用 --url-name 对齐，否则更新下载 404
+      # 附件统一用 ASCII 名上传，URL 用 --url-name 对齐，否则更新下载 404。
+      # 注意 url-name 必须与「整理产物」步骤的附件名逐字一致（含 v 前缀）
       - name: 生成 latest.json
         run: |
           python3 scripts/make-latest-json.py \
             src-tauri/target/release/bundle/macos \
             "${GITHUB_REF_NAME}" \
             dist/release/latest.json \
-            "cizha-vocab-${GITHUB_REF_NAME#v}-macos-arm64-update.tar.gz"
+            "cizha-vocab-${GITHUB_REF_NAME}-macos-arm64-update.tar.gz"
 
       - name: 整理产物
         shell: bash
