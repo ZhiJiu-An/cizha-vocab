@@ -248,7 +248,8 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME#refs/tags/}"
           mkdir -p dist/release
-          find dist/ -maxdepth 2 -type f -name "cizha-vocab-*" -exec mv {} dist/release/ \;
+          # updater 的 latest.json 不带 cizha-vocab- 前缀，必须一并匹配
+          find dist/ -maxdepth 2 -type f \( -name "cizha-vocab-*" -o -name "latest.json" \) -exec mv {} dist/release/ \;
           echo "Release 附件："
           ls -lh dist/release/
 
