@@ -111,13 +111,14 @@ import { onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
 import { prefs } from '../utils/prefs'
 import { toast } from '../utils'
-import { pendingUpdate, checkForUpdate } from '../utils/updater'
+import { pendingUpdate, checkForUpdate, clearPendingUpdate } from '../utils/updater'
 import UpdateDialog from '../components/UpdateDialog.vue'
 
-// 模板内联不能可靠地对导入的 ref 赋值，包一层本地引用与关闭函数
+// 模板内联不能可靠地对导入的 ref 赋值，包一层本地引用与关闭函数；
+// 清空必须走 clearPendingUpdate()（同步清掉模块级原始实例，防止残留）
 const pendingUpdateRef = pendingUpdate
 function dismissUpdate() {
-  pendingUpdate.value = null
+  clearPendingUpdate()
 }
 
 const checking = ref(false)

@@ -33,7 +33,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import { downloadAndInstall, progressLabel, relaunchApp } from '../utils/updater'
+import { downloadAndInstall, getRawUpdate, progressLabel, relaunchApp } from '../utils/updater'
 import { toast } from '../utils'
 
 const props = defineProps({ update: { type: Object, default: null } })
@@ -60,9 +60,17 @@ function dismiss() {
 }
 
 async function startUpdate() {
+  // props.update 只是纯数据快照（版本号展示用）；SDK 类实例必须取模块级原件，
+  // 否则被 Vue Proxy 包裹后调用其方法会报私有字段错误
+  const raw = getRawUpdate()
+  if (!raw) {
+    toast('更新状态已失效，请重新检查更新', 'error')
+    emit('dismissed')
+    return
+  }
   phase.value = 'downloading'
   try {
-    await downloadAndInstall(props.update, (p) => {
+    await downloadAndInstall(raw, (p) => {
       progress.value = p
       percent.value = p.total ? Math.min(100, Math.round((p.received / p.total) * 100)) : 0
     })
